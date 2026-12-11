@@ -23,6 +23,7 @@ import com.example.model.DeviceStatusPayload
 import com.example.model.RemoteCommand
 import com.example.model.RemoteResponse
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 class BridgeForegroundService : Service() {
 
@@ -41,6 +43,8 @@ class BridgeForegroundService : Service() {
     private lateinit var repository: FolderRepository
     private var streamJob: Job? = null
     private val processedCommandIds = Collections.synchronizedSet(linkedSetOf<String>())
+    private val pendingResponses = ConcurrentHashMap<String, RemoteResponse>()
+    private val responseRetryJobs = ConcurrentHashMap<String, Job>()
 
     override fun onCreate() {
         super.onCreate()
@@ -157,28 +161,82 @@ class BridgeForegroundService : Service() {
     }
 
     private suspend fun handleIncomingCommand(config: BridgeConfig, command: RemoteCommand) {
-        if (command.id.isBlank() || !processedCommandIds.add(command.id)) {
+        if (command.id.isBlank()) {
             return
         }
-        if (processedCommandIds.size > 200) {
-            val iterator = processedCommandIds.iterator()
-            if (iterator.hasNext()) {
-                iterator.next()
-                iterator.remove()
+        pendingResponses[command.id]?.let { pending ->
+            scheduleResponseRetry(config, command, pending)
+            return
+        }
+        if (!processedCommandIds.add(command.id)) {
+            return
+        }
+        synchronized(processedCommandIds) {
+            if (processedCommandIds.size > 200) {
+                val iterator = processedCommandIds.iterator()
+                if (iterator.hasNext()) {
+                    iterator.next()
+                    iterator.remove()
+                }
             }
         }
 
-        val response = executeCommand(command)
-
-        runCatching {
-            client.writeResponse(config, response)
-            client.deleteCommand(config, command.id)
+        val response = runCatching { executeCommand(command) }.getOrElse { error ->
+            RemoteResponse(
+                commandId = command.id,
+                success = false,
+                error = error.message ?: "Command execution failed."
+            )
         }
+        pendingResponses[command.id] = response
+        val persisted = runCatching { client.completeCommand(config, response) }.getOrDefault(false)
+        if (persisted) {
+            pendingResponses.remove(command.id, response)
+            appendCommandLog(command, response)
+        } else {
+            updateNotification("Command response pending; retrying delivery…")
+            scheduleResponseRetry(config, command, response)
+        }
+    }
 
+    private fun scheduleResponseRetry(
+        config: BridgeConfig,
+        command: RemoteCommand,
+        response: RemoteResponse
+    ) {
+        val commandId = response.commandId
+        if (pendingResponses[commandId] != response) return
+        val retryJob = serviceScope.launch(start = CoroutineStart.LAZY) {
+            var backoffMs = 1_000L
+            try {
+                while (isActive && pendingResponses[commandId] == response) {
+                    delay(backoffMs)
+                    val persisted = runCatching {
+                        client.completeCommand(config, response)
+                    }.getOrDefault(false)
+                    if (persisted) {
+                        pendingResponses.remove(commandId, response)
+                        appendCommandLog(command, response)
+                        break
+                    }
+                    backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+                }
+            } finally {
+                responseRetryJobs.remove(commandId)
+            }
+        }
+        if (responseRetryJobs.putIfAbsent(commandId, retryJob) == null) {
+            retryJob.start()
+        } else {
+            retryJob.cancel()
+        }
+    }
+
+    private fun appendCommandLog(command: RemoteCommand, response: RemoteResponse) {
         val summary = response.message ?: response.error ?: if (response.success) "OK" else "Failed"
         repository.appendCommandLog(
             CommandLogEntry(
-                id = command.id,
+                id = response.commandId,
                 action = command.action,
                 summary = summary,
                 success = response.success

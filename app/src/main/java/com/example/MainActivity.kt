@@ -17,18 +17,20 @@ import com.example.widget.AiFolderWidgetProvider
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
-    private var openPickerOnLaunch by mutableStateOf(false)
+    private var pickerLaunchRequest by mutableStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        openPickerOnLaunch = intent?.getBooleanExtra(AiFolderWidgetProvider.EXTRA_OPEN_PICKER, false) == true
+        if (intent?.getBooleanExtra(AiFolderWidgetProvider.EXTRA_OPEN_PICKER, false) == true) {
+            pickerLaunchRequest = 1
+        }
 
         setContent {
             AiFolderTheme {
                 AiFolderScreen(
                     viewModel = viewModel,
-                    initialOpenPicker = openPickerOnLaunch
+                    pickerLaunchRequest = pickerLaunchRequest
                 )
             }
         }
@@ -38,7 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra(AiFolderWidgetProvider.EXTRA_OPEN_PICKER, false)) {
-            openPickerOnLaunch = true
+            pickerLaunchRequest += 1
         }
     }
 }

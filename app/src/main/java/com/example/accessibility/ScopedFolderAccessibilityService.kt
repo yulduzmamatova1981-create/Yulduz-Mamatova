@@ -138,7 +138,12 @@ class ScopedFolderAccessibilityService : AccessibilityService() {
             if (x == null || y == null || x < 0f || y < 0f) {
                 return AccessibilityActionResult.Error("Invalid coordinates '$cleanQuery'.")
             }
-            val tapped = dispatchTapGesture(x, y)
+            if (!isPointInsideActiveAppWindow(x, y, pkg)) {
+                return AccessibilityActionResult.Error(
+                    "Tap coordinates are outside the active AI Folder app window."
+                )
+            }
+            val tapped = dispatchTapGesture(x, y, pkg)
             return if (tapped) {
                 AccessibilityActionResult.Success("Tapped coordinates ($x, $y) in $pkg.")
             } else {
@@ -175,7 +180,7 @@ class ScopedFolderAccessibilityService : AccessibilityService() {
 
         val cx = rect.centerX().toFloat()
         val cy = rect.centerY().toFloat()
-        val tapped = dispatchTapGesture(cx, cy)
+        val tapped = dispatchTapGesture(cx, cy, pkg)
         return if (tapped) {
             AccessibilityActionResult.Success("Tapped '$cleanQuery' at (${cx.toInt()}, ${cy.toInt()}) in $pkg.")
         } else {
@@ -235,12 +240,21 @@ class ScopedFolderAccessibilityService : AccessibilityService() {
         }
 
         // Fallback to swipe gesture
-        val metrics = resources.displayMetrics
-        val centerX = metrics.widthPixels * 0.5f
-        val startY = if (dir == "down") metrics.heightPixels * 0.72f else metrics.heightPixels * 0.28f
-        val endY = if (dir == "down") metrics.heightPixels * 0.28f else metrics.heightPixels * 0.72f
+        val bounds = activeAppWindowBounds(pkg)
+            ?: return AccessibilityActionResult.Error("Active AI Folder app window changed before scroll.")
+        val centerX = (bounds.left + bounds.right) * 0.5f
+        val startY = if (dir == "down") {
+            bounds.top + bounds.height() * 0.72f
+        } else {
+            bounds.top + bounds.height() * 0.28f
+        }
+        val endY = if (dir == "down") {
+            bounds.top + bounds.height() * 0.28f
+        } else {
+            bounds.top + bounds.height() * 0.72f
+        }
 
-        val swiped = dispatchSwipeGesture(centerX, startY, centerX, endY)
+        val swiped = dispatchSwipeGesture(centerX, startY, centerX, endY, pkg)
         return if (swiped) {
             AccessibilityActionResult.Success("Scrolled $dir via gesture in $pkg.")
         } else {
@@ -370,7 +384,23 @@ class ScopedFolderAccessibilityService : AccessibilityService() {
         return null
     }
 
-    private suspend fun dispatchTapGesture(x: Float, y: Float): Boolean {
+    private fun activeAppWindowBounds(expectedPackage: String): Rect? {
+        val (root, activePackage) = resolveActiveWindowAndPackage()
+        if (root == null || activePackage != expectedPackage ||
+            !repository.isPackageInFolder(expectedPackage)
+        ) {
+            return null
+        }
+        return Rect().also(root::getBoundsInScreen).takeIf { it.width() > 0 && it.height() > 0 }
+    }
+
+    private fun isPointInsideActiveAppWindow(x: Float, y: Float, expectedPackage: String): Boolean {
+        val bounds = activeAppWindowBounds(expectedPackage) ?: return false
+        return bounds.contains(x.toInt(), y.toInt())
+    }
+
+    private suspend fun dispatchTapGesture(x: Float, y: Float, expectedPackage: String): Boolean {
+        if (!isPointInsideActiveAppWindow(x, y, expectedPackage)) return false
         val path = Path().apply { moveTo(x, y) }
         val stroke = GestureDescription.StrokeDescription(path, 0L, 60L)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
@@ -381,8 +411,14 @@ class ScopedFolderAccessibilityService : AccessibilityService() {
         startX: Float,
         startY: Float,
         endX: Float,
-        endY: Float
+        endY: Float,
+        expectedPackage: String
     ): Boolean {
+        if (!isPointInsideActiveAppWindow(startX, startY, expectedPackage) ||
+            !isPointInsideActiveAppWindow(endX, endY, expectedPackage)
+        ) {
+            return false
+        }
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
