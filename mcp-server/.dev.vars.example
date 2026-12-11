@@ -1,0 +1,3 @@
+FIREBASE_DB_URL=https://your-project-default-rtdb.firebaseio.com
+FIREBASE_AUTH_TOKEN=
+MCP_AUTH_TOKEN=

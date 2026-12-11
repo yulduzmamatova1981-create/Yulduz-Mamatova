@@ -1,0 +1,16 @@
+name = "ai-folder-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[vars]
+# Optional fallback deviceId if omitted from query string (?deviceId=...)
+DEFAULT_DEVICE_ID = ""
+# Optional comma-separated list of browser Origins allowed for CORS
+ALLOWED_ORIGINS = ""
+# Command response timeout in milliseconds
+COMMAND_TIMEOUT_MS = "12000"
+
+# Set these sensitive values via `npx wrangler secret put <NAME>`:
+# FIREBASE_DB_URL     -> e.g. https://your-project-default-rtdb.firebaseio.com
+# FIREBASE_AUTH_TOKEN -> Firebase Database Secret (legacy token) or empty if using rules
+# MCP_AUTH_TOKEN      -> Optional global fallback bearer/query token

@@ -1,0 +1,16 @@
+{
+  "name": "ai-folder-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Workers Streamable HTTP MCP Server for AI App Folder",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250405.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.6.0"
+  }
+}

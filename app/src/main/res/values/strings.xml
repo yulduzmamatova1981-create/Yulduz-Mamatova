@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">AI Folder</string>
+    <string name="widget_description">Quick-launch grid for apps inside your AI Folder</string>
+    <string name="accessibility_service_description">Scoped AI Folder automation bridge. Only reads and interacts with apps you explicitly add to your AI Folder.</string>
+    <string name="notification_channel_name">AI Folder Bridge</string>
+    <string name="notification_channel_desc">Keeps the Firebase Realtime Database MCP bridge active</string>
+</resources>

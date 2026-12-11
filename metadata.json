@@ -1,0 +1,6 @@
+{
+  "name": "AI Folder",
+  "description": "AI App Folder launcher widget, scoped Android Accessibility bridge, and Cloudflare Workers MCP Server connected via Firebase Realtime Database.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
