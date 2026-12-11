@@ -17,3 +17,8 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+
+# Node.js and Cloudflare Workers local files
+node_modules/
+mcp-server/.dev.vars
+mcp-server/.wrangler/
