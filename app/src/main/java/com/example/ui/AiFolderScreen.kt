@@ -49,6 +49,8 @@ import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -104,7 +106,7 @@ import java.util.Locale
 @Composable
 fun AiFolderScreen(
     viewModel: MainViewModel,
-    initialOpenPicker: Boolean = false
+    pickerLaunchRequest: Int = 0
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -112,11 +114,11 @@ fun AiFolderScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var showAppPicker by remember { mutableStateOf(initialOpenPicker) }
+    var showAppPicker by remember { mutableStateOf(false) }
     var showConfigSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(initialOpenPicker) {
-        if (initialOpenPicker) {
+    LaunchedEffect(pickerLaunchRequest) {
+        if (pickerLaunchRequest > 0) {
             viewModel.refreshInstalledApps()
             showAppPicker = true
         }
@@ -538,6 +540,15 @@ private fun McpUrlCard(
     onCopyClick: () -> Unit,
     onConfigureClick: () -> Unit
 ) {
+    var showUrlToken by remember(mcpUrl) { mutableStateOf(false) }
+    val displayMcpUrl = if (showUrlToken) {
+        mcpUrl
+    } else {
+        Regex("([?&]token=)[^&]*").replace(mcpUrl) { match ->
+            "${match.groupValues[1]}••••••"
+        }
+    }
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -570,15 +581,36 @@ private fun McpUrlCard(
                 color = MaterialTheme.colorScheme.background,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
             ) {
-                Text(
-                    text = mcpUrl.ifBlank { "Configure Worker URL to generate MCP endpoint" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
+                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = displayMcpUrl.ifBlank { "Enter a deployed Worker URL to generate the MCP endpoint" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (mcpUrl.contains("token=")) {
+                        IconButton(onClick = { showUrlToken = !showUrlToken }) {
+                            Icon(
+                                imageVector = if (showUrlToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showUrlToken) "Hide MCP URL token" else "Show MCP URL token"
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (mcpUrl.contains("token=")) {
+                Text(
+                    text = "This URL contains an access token. Copy it only into a trusted MCP connection.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 

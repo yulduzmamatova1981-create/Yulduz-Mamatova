@@ -156,27 +156,28 @@ class FirebaseBridgeClient {
     }
 
     private fun parseCommand(commandId: String, jsonObj: JSONObject): RemoteCommand? {
+        if (!FIREBASE_KEY_REGEX.matches(commandId)) return null
         val parsed = commandAdapter.fromJson(jsonObj.toString()) ?: return null
-        return if (parsed.id.isBlank()) parsed.copy(id = commandId) else parsed
+        return parsed.copy(id = commandId)
     }
 
-    fun writeResponse(config: BridgeConfig, response: RemoteResponse): Boolean {
-        val url = buildDbEndpoint(config, "responses/${Uri.encode(response.commandId)}")
-        val json = responseAdapter.toJson(response)
+    fun completeCommand(config: BridgeConfig, response: RemoteResponse): Boolean {
+        if (!FIREBASE_KEY_REGEX.matches(response.commandId)) return false
+        val deviceUrl = "${config.normalizedFirebaseUrl()}/devices/${Uri.encode(config.deviceId)}.json"
+        val url = if (config.firebaseAuthToken.isNotBlank()) {
+            "$deviceUrl?auth=${Uri.encode(config.firebaseAuthToken)}"
+        } else {
+            deviceUrl
+        }
+        val updates = JSONObject()
+            .put("responses/${response.commandId}", JSONObject(responseAdapter.toJson(response)))
+            .put("commands/${response.commandId}", JSONObject.NULL)
         val req = Request.Builder()
             .url(url)
-            .put(json.toRequestBody(jsonMediaType))
+            .patch(updates.toString().toRequestBody(jsonMediaType))
             .build()
         restClient.newCall(req).execute().use { res ->
             return res.isSuccessful
-        }
-    }
-
-    fun deleteCommand(config: BridgeConfig, commandId: String) {
-        val url = buildDbEndpoint(config, "commands/${Uri.encode(commandId)}")
-        val req = Request.Builder().url(url).delete().build()
-        runCatching {
-            restClient.newCall(req).execute().close()
         }
     }
 
@@ -200,5 +201,9 @@ class FirebaseBridgeClient {
             .put(json.toRequestBody(jsonMediaType))
             .build()
         return restClient.newCall(req).execute().use { it.isSuccessful }
+    }
+
+    companion object {
+        private val FIREBASE_KEY_REGEX = Regex("^[A-Za-z0-9_-]{1,128}$")
     }
 }

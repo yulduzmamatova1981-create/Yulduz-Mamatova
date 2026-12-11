@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +49,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.BridgeConfig
@@ -237,6 +241,18 @@ fun BridgeConfigBottomSheet(
     var workerUrl by remember(currentConfig) { mutableStateOf(currentConfig.workerUrl) }
     var deviceId by remember(currentConfig) { mutableStateOf(currentConfig.deviceId) }
     var mcpToken by remember(currentConfig) { mutableStateOf(currentConfig.mcpToken) }
+    var showFirebaseAuthToken by remember { mutableStateOf(false) }
+    var showMcpToken by remember { mutableStateOf(false) }
+    val draftConfig = BridgeConfig(
+        firebaseDbUrl = firebaseDbUrl,
+        firebaseAuthToken = firebaseAuthToken,
+        workerUrl = workerUrl,
+        deviceId = deviceId.trim(),
+        mcpToken = mcpToken
+    )
+    val firebaseUrlError = draftConfig.firebaseDbUrlError
+    val deviceIdError = draftConfig.deviceIdError
+    val workerUrlError = draftConfig.workerUrlError
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -280,6 +296,12 @@ fun BridgeConfigBottomSheet(
                 onValueChange = { firebaseDbUrl = it },
                 label = { Text("Firebase RTDB URL") },
                 placeholder = { Text("https://my-project-default-rtdb.firebaseio.com") },
+                isError = firebaseUrlError != null,
+                supportingText = {
+                    if (firebaseUrlError != null) {
+                        Text(firebaseUrlError)
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -292,6 +314,19 @@ fun BridgeConfigBottomSheet(
                 onValueChange = { firebaseAuthToken = it },
                 label = { Text("Firebase DB Auth Secret (optional)") },
                 placeholder = { Text("Leave blank if rules use device token") },
+                visualTransformation = if (showFirebaseAuthToken) {
+                    VisualTransformation.None
+                } else {
+                    PasswordVisualTransformation()
+                },
+                trailingIcon = {
+                    IconButton(onClick = { showFirebaseAuthToken = !showFirebaseAuthToken }) {
+                        Icon(
+                            imageVector = if (showFirebaseAuthToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (showFirebaseAuthToken) "Hide Firebase token" else "Show Firebase token"
+                        )
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -304,6 +339,12 @@ fun BridgeConfigBottomSheet(
                 onValueChange = { workerUrl = it },
                 label = { Text("Cloudflare Worker URL") },
                 placeholder = { Text("https://ai-folder-mcp.your-name.workers.dev") },
+                isError = workerUrlError != null,
+                supportingText = {
+                    if (workerUrlError != null) {
+                        Text(workerUrlError)
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -315,6 +356,12 @@ fun BridgeConfigBottomSheet(
                 value = deviceId,
                 onValueChange = { deviceId = it },
                 label = { Text("Device ID") },
+                isError = deviceIdError != null,
+                supportingText = {
+                    if (deviceIdError != null) {
+                        Text(deviceIdError)
+                    }
+                },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -331,6 +378,19 @@ fun BridgeConfigBottomSheet(
                     value = mcpToken,
                     onValueChange = { mcpToken = it },
                     label = { Text("MCP Auth Token") },
+                    visualTransformation = if (showMcpToken) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { showMcpToken = !showMcpToken }) {
+                            Icon(
+                                imageVector = if (showMcpToken) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = if (showMcpToken) "Hide MCP token" else "Show MCP token"
+                            )
+                        }
+                    },
                     singleLine = true,
                     modifier = Modifier
                         .weight(1f)
@@ -356,6 +416,7 @@ fun BridgeConfigBottomSheet(
                     onSave(firebaseDbUrl, firebaseAuthToken, workerUrl, deviceId, mcpToken)
                     onDismiss()
                 },
+                enabled = firebaseUrlError == null && deviceIdError == null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
