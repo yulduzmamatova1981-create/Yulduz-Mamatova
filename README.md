@@ -16,41 +16,28 @@ A production-structured MVP consisting of:
 
 ---
 
-## Step 2: Deploy the Cloudflare Workers MCP Server
+## Step 2: Configure Private GitHub Secrets and Deploy the MCP Server
 
-```bash
-cd mcp-server
-npm install
+In this GitHub repository, open **Settings → Secrets and variables → Actions → New repository secret**. Add the following four repository secrets. Enter the values only in GitHub's secret-value form; do not add them to source files, commits, or chat messages.
 
-# Verify TypeScript compilation
-npm run typecheck
+| Secret name | Value to store |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with permission to deploy Workers and manage Worker secrets |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID |
+| `FIREBASE_DB_URL` | Firebase Realtime Database URL |
+| `FIREBASE_AUTH_TOKEN` | Firebase Realtime Database auth secret/token |
 
-# Set required Cloudflare Worker secrets
-npx wrangler secret put FIREBASE_DB_URL
-# Paste: https://your-project-default-rtdb.firebaseio.com
+The `Deploy MCP Worker` workflow installs dependencies, runs `npm run typecheck`, sends the two Firebase values to `wrangler secret put` through standard input, and deploys the Worker. It runs after changes to `mcp-server/` reach `main`; it can also be started from **Actions → Deploy MCP Worker → Run workflow**. Secret values are not stored in the repository or APK.
 
-npx wrangler secret put FIREBASE_AUTH_TOKEN
-# Paste: <your Firebase Database Secret>
-
-# Optional: global fallback MCP bearer token
-# npx wrangler secret put MCP_AUTH_TOKEN
-
-# Deploy to Cloudflare Workers
-npx wrangler deploy
-```
-
-Note the deployed `*.workers.dev` URL printed by Wrangler.
+After a successful deployment, copy the `https://...workers.dev` URL from the **Deploy Worker** step in that workflow's run log.
 
 ---
 
 ## Step 3: Build & Configure the Android App
 
-1. Open the project in Android Studio (or build via Gradle: `./gradlew :app:assembleDebug`).
+1. The `Build Android APK` workflow builds `app/build/outputs/apk/debug/app-debug.apk` and uploads it as the **`ai-folder-debug-apk`** artifact. Open **Actions → Build Android APK → latest successful run → Artifacts** to download it. Alternatively, build locally with `./gradlew :app:assembleDebug`.
 2. Install and open **AI Folder** on your Android device.
-3. Tap **Setup** (or the gear icon) and enter:
-   - **Firebase RTDB URL**: `https://your-project-default-rtdb.firebaseio.com`
-   - **Firebase DB Auth Secret**: your Database Secret from Step 1
-   - **Cloudflare Worker URL**: your deployed `https://ai-folder-mcp.<subdomain>.workers.dev`
+3. Tap **Setup** (or the gear icon) and privately enter the Firebase RTDB URL and Firebase DB Auth Secret on your phone, then enter the deployed Cloudflare Worker URL. These Firebase values are not needed in GitHub Actions for the APK build and are not packaged into the APK.
 4. Tap **Enable** on **Scoped Accessibility Service** and enable **AI Folder** in Android Accessibility Settings.
 5. Toggle **Firebase Bridge Listener** ON.
 6. Tap **+** to select installed apps to place in your AI Folder (and optionally tap the widget icon to pin the **AI Folder** widget to your Home Screen).
